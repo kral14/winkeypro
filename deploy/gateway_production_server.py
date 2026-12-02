@@ -2356,7 +2356,7 @@ ${n.fullText}
                 if (rotateBtn) rotateBtn.style.display = 'inline-block';
                 document.getElementById('shortcutUrlVal').textContent = location.origin + '/shortcut/trigger';
                 document.getElementById('shortcutBodyVal').textContent =
-                    '1) Anahtar: target  |  Metin: [Listedeki Öğe]\n2) Anahtar: action  |  Metin: ' + shortcutMode;
+                    '1) Anahtar: target  |  Metin: [Listedeki Öğe]' + String.fromCharCode(10) + '2) Anahtar: action  |  Metin: ' + shortcutMode;
 
                 const listToRender = shortcutAccountDevices.length
                     ? shortcutAccountDevices

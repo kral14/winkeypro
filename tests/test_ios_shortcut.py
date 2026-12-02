@@ -211,6 +211,22 @@ class TestIOSShortcut(unittest.TestCase):
                 self.assertIn("shortcutModalOverlay", html)
                 self.assertIn("openShortcutModal", html)
                 self.assertIn("/shortcut", html)
+
+                import re, shutil, subprocess, tempfile
+                node_bin = shutil.which("node")
+                if node_bin:
+                    scripts = re.findall(r"<script(?:\s+[^>]*)?>(.*?)</script>", html, flags=re.S)
+                    for sc in scripts:
+                        if not sc.strip():
+                            continue
+                        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
+                            tf.write(sc)
+                            tf_path = tf.name
+                        try:
+                            chk = subprocess.run([node_bin, "--check", tf_path], capture_output=True, text=True)
+                            self.assertEqual(chk.returncode, 0, f"JS syntax error: {chk.stderr}")
+                        finally:
+                            os.unlink(tf_path)
         finally:
             server.shutdown()
             server.server_close()
