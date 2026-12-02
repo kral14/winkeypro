@@ -268,7 +268,38 @@ class GatewayService:
             ).fetchone()
             if owner_row:
                 return True
+
+        # 3. Hesabın vahid iOS Shortcut tokeni (wksc_...)
+        sc_row = conn.execute(
+            "SELECT account_id FROM account_shortcut_tokens WHERE token_hash = ?",
+            (token_hash,)
+        ).fetchone()
+        if sc_row:
+            owner_row = conn.execute(
+                "SELECT 1 FROM account_devices WHERE account_id = ? AND device_id = ?",
+                (sc_row['account_id'], device_id)
+            ).fetchone()
+            if owner_row:
+                return True
         return False
+
+    def resolve_account_from_token(self, conn, bearer_token: Optional[str]) -> Optional[str]:
+        if not bearer_token:
+            return None
+        token_hash = hashlib.sha256(bearer_token.encode('utf-8')).hexdigest()
+        acct_row = conn.execute(
+            "SELECT account_id FROM account_sessions WHERE token_hash = ? AND expires_at > ?",
+            (token_hash, time.time())
+        ).fetchone()
+        if acct_row:
+            return acct_row['account_id']
+        sc_row = conn.execute(
+            "SELECT account_id FROM account_shortcut_tokens WHERE token_hash = ?",
+            (token_hash,)
+        ).fetchone()
+        if sc_row:
+            return sc_row['account_id']
+        return None
 
     # --- COMMANDS ---
 
@@ -332,13 +363,14 @@ class GatewayService:
 
     def trigger_shortcut(
         self,
-        req_device_id: str,
+        req_device_id: Optional[str],
         action: Optional[str],
         request_id: Optional[str],
         token: Optional[str],
         raw_data: Dict[str, Any],
     ) -> Tuple[int, Dict[str, Any]]:
-        """iOS Shortcuts / Siri üçün tək-sorğulu ağıllı toggle və birbaşa lock/unlock idarəsi."""
+        """iOS Shortcuts / Siri üçün tək-sorğulu ağıllı toggle və birbaşa lock/unlock idarəsi.
+        Həm `device_id`, həm də hesaba bağlı PC adı (`target` / `device_name` / `computer_name`) qəbul edir."""
         for forbidden in ["pin", "credential", "password", "secret"]:
             if forbidden in raw_data:
                 return 400, {
@@ -353,15 +385,81 @@ class GatewayService:
                 "message": "Yalnız toggle, lock və ya unlock dəstəklənir."
             }
 
+        target_name = None
+        if isinstance(raw_data, dict):
+            raw_target = raw_data.get("target") or raw_data.get("device_name") or raw_data.get("computer_name")
+            if isinstance(raw_target, str) and raw_target.strip():
+                target_name = raw_target.strip()
+
         with self.db.get_conn() as conn:
-            if not req_device_id or not token or not self.verify_device_access(conn, req_device_id, token):
+            if not token:
+                return 403, {
+                    "error": "E_TENANT_IDOR_FORBIDDEN",
+                    "message": "Bu cihaza Shortcut göndərmək icazəniz yoxdur və ya sessiya bitib."
+                }
+
+            target_device_id = (req_device_id or "").strip()
+            if not target_device_id:
+                if not target_name:
+                    return 400, {
+                        "error": "E_MISSING_DEVICE_TARGET",
+                        "message": "Kompüter adı (target) və ya device_id tələb olunur."
+                    }
+
+                account_id = self.resolve_account_from_token(conn, token)
+                if account_id:
+                    rows = conn.execute(
+                        """SELECT d.device_id, d.computer_name, d.status
+                           FROM account_devices ad
+                           JOIN devices d ON d.device_id = ad.device_id
+                           LEFT JOIN account_device_state s ON s.device_id = d.device_id
+                           WHERE ad.account_id = ? AND COALESCE(s.removed, 0) = 0""",
+                        (account_id,)
+                    ).fetchall()
+                    exact_id = [r for r in rows if r["device_id"] == target_name]
+                    if exact_id:
+                        target_device_id = exact_id[0]["device_id"]
+                    else:
+                        needle = target_name.lower()
+                        by_name = [r for r in rows if (r["computer_name"] or "").strip().lower() == needle]
+                        if len(by_name) == 1:
+                            target_device_id = by_name[0]["device_id"]
+                        elif len(by_name) > 1:
+                            active_matches = [r for r in by_name if r["status"] == "ACTIVE"]
+                            if len(active_matches) == 1:
+                                target_device_id = active_matches[0]["device_id"]
+                            else:
+                                return 409, {
+                                    "error": "E_AMBIGUOUS_DEVICE_NAME",
+                                    "message": f"'{target_name}' adlı bir neçə kompüter var; zəhmət olmasa adını fərqləndirin."
+                                }
+                        else:
+                            return 404, {
+                                "error": "E_DEVICE_NOT_FOUND",
+                                "message": f"'{target_name}' adlı kompüter bu hesabda tapılmadı."
+                            }
+                else:
+                    # Tək-cihaz QR sessiyası üçün ad uyğunluğu fallback-ı
+                    sess = conn.execute(
+                        "SELECT d.device_id, d.computer_name FROM mobile_sessions m JOIN devices d ON d.device_id = m.device_id WHERE m.session_token = ? AND (m.expires_at = 0 OR m.expires_at > ?)",
+                        (token, time.time())
+                    ).fetchone()
+                    if sess and (sess["device_id"] == target_name or (sess["computer_name"] or "").strip().lower() == target_name.lower()):
+                        target_device_id = sess["device_id"]
+                    else:
+                        return 403, {
+                            "error": "E_TENANT_IDOR_FORBIDDEN",
+                            "message": "Bu cihaza Shortcut göndərmək icazəniz yoxdur və ya sessiya bitib."
+                        }
+
+            if not target_device_id or not self.verify_device_access(conn, target_device_id, token):
                 return 403, {
                     "error": "E_TENANT_IDOR_FORBIDDEN",
                     "message": "Bu cihaza Shortcut göndərmək icazəniz yoxdur və ya sessiya bitib."
                 }
 
             from deploy.account_service import remote_enabled
-            if not remote_enabled(conn, req_device_id):
+            if not remote_enabled(conn, target_device_id):
                 return 409, {
                     "error": "E_REMOTE_OFFLINE",
                     "message": "Kompüterdə hesabdan çıxılıb və ya mobil idarəetmə dayandırılıb."
@@ -369,7 +467,7 @@ class GatewayService:
 
             dev = conn.execute(
                 "SELECT status, locked, computer_name FROM devices WHERE device_id = ?",
-                (req_device_id,)
+                (target_device_id,)
             ).fetchone()
             if not dev or dev["status"] != "ACTIVE":
                 return 403, {
@@ -378,11 +476,11 @@ class GatewayService:
                 }
 
             previous_locked = bool(dev["locked"])
-            computer_name = dev["computer_name"] or req_device_id
+            computer_name = dev["computer_name"] or target_device_id
 
         resolved_action = ("unlock" if previous_locked else "lock") if requested_action == "toggle" else requested_action
 
-        status, data = self.enqueue_command(req_device_id, resolved_action, request_id, token, raw_data)
+        status, data = self.enqueue_command(target_device_id, resolved_action, request_id, token, raw_data)
         if status != 200:
             return status, data
 
@@ -392,6 +490,7 @@ class GatewayService:
             else f"{computer_name}: Kompüter kilidlənir..."
         )
         data.update({
+            "device_id": target_device_id,
             "requested_action": requested_action,
             "resolved_action": resolved_action,
             "previous_locked": previous_locked,

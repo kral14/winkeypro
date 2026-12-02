@@ -11,8 +11,8 @@ def manifest(ticket=''):
     return {'id': '/mobile', 'name': 'WinKey Pro', 'short_name': 'WinKey',
             'start_url': '/mobile' + suffix, 'scope': '/', 'display': 'standalone',
             'background_color': '#0c0f0d', 'theme_color': '#0c0f0d',
-            'icons': [{'src': '/mobile-assets/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any maskable'},
-                      {'src': '/mobile-assets/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}]}
+            'icons': [{'src': '/mobile-assets/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+                      {'src': '/mobile-assets/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'}]}
 
 
 class MobileInstall:
@@ -91,6 +91,7 @@ def feature_request(service, path, body, token):
     if path == '/accounts/device': return accounts.bind_device(body, token)
     if path == '/accounts/device-action': return accounts.device_action(body,token)
     if path == '/accounts/logout': return accounts.logout(body,token)
+    if path == '/accounts/shortcut-token': return accounts.shortcut_token(body, token)
     if path == '/mobile/devices':
         devices = body.get('devices')
         if not isinstance(devices,list) or len(devices)>50:

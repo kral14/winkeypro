@@ -30,6 +30,9 @@ def initialize_accounts(conn):
             expires_at DOUBLE PRECISION NOT NULL, consumed INTEGER NOT NULL DEFAULT 0)''',
         '''CREATE TABLE IF NOT EXISTS mobile_install_receipts (
             ticket_hash TEXT PRIMARY KEY, client_nonce_hash TEXT NOT NULL)''',
+        '''CREATE TABLE IF NOT EXISTS account_shortcut_tokens (
+            account_id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL,
+            created_at DOUBLE PRECISION NOT NULL)''',
     ):
         conn.execute(sql)
 
@@ -193,3 +196,27 @@ class AccountService:
             set_device_state(conn,device_id,signed_in=1,removed=0)
             conn.commit()
         return 200, {'success': True}
+
+    def shortcut_token(self, body, token):
+        account = self.session(token)
+        if not account:
+            return 401, {'error': 'E_ACCOUNT_REQUIRED'}
+        rotate = bool(isinstance(body, dict) and body.get('rotate'))
+        now = time.time()
+        with self.db.get_conn() as conn:
+            existing = conn.execute(
+                'SELECT token_hash, created_at FROM account_shortcut_tokens WHERE account_id=?',
+                (account['account_id'],)
+            ).fetchone()
+            if existing and not rotate:
+                return 200, {'has_token': True, 'created_at': existing['created_at']}
+            new_tok = 'wksc_' + secrets.token_hex(32)
+            conn.execute(
+                '''INSERT INTO account_shortcut_tokens (account_id, token_hash, created_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT (account_id) DO UPDATE SET
+                   token_hash=excluded.token_hash, created_at=excluded.created_at''',
+                (account['account_id'], self.digest(new_tok), now)
+            )
+            conn.commit()
+        return 200, {'has_token': True, 'shortcut_token': new_tok, 'created_at': now}

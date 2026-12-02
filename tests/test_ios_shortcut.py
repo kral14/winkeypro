@@ -240,6 +240,128 @@ class TestIOSShortcut(unittest.TestCase):
             j2 = r2.json()
             self.assertEqual(j2["resolved_action"], "lock")
 
+    def test_account_unified_shortcut_token_and_target_by_name(self):
+        import hashlib
+        from starlette.testclient import TestClient
+
+        now = time.time()
+        acct_sess = "acctsess_test_" + secrets.token_hex(8)
+        acct_sess_hash = hashlib.sha256(acct_sess.encode("utf-8")).hexdigest()
+        other_sess = "acctsess_other_" + secrets.token_hex(8)
+        other_sess_hash = hashlib.sha256(other_sess.encode("utf-8")).hexdigest()
+
+        with self.db.get_conn() as conn:
+            conn.execute(
+                "INSERT INTO user_accounts (account_id, email, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+                ("acct_u1", "u1@example.com", "00" * 16, "11" * 32, now),
+            )
+            conn.execute(
+                "INSERT INTO user_accounts (account_id, email, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+                ("acct_u2", "u2@example.com", "00" * 16, "22" * 32, now),
+            )
+            conn.execute(
+                "INSERT INTO account_sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)",
+                (acct_sess_hash, "acct_u1", now + 86400),
+            )
+            conn.execute(
+                "INSERT INTO account_sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)",
+                (other_sess_hash, "acct_u2", now + 86400),
+            )
+            conn.execute(
+                "INSERT INTO account_devices (device_id, account_id) VALUES (?, ?)",
+                ("dev_locked_01", "acct_u1"),
+            )
+            conn.execute(
+                "INSERT INTO account_devices (device_id, account_id) VALUES (?, ?)",
+                ("dev_unlocked_02", "acct_u1"),
+            )
+            conn.execute(
+                """INSERT INTO devices (device_id, computer_name, public_key_hex, device_secret_hash, status, created_at, last_seen_at, locked, pin_ready)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                ("dev_other_99", "Secret-PC", "pub_99", "hash_99", "ACTIVE", now - 100, now - 5, 1, 1),
+            )
+            conn.execute(
+                "INSERT INTO account_devices (device_id, account_id) VALUES (?, ?)",
+                ("dev_other_99", "acct_u2"),
+            )
+            conn.commit()
+
+        app = build_asgi_app(self.service)
+        with TestClient(app) as client:
+            # 1. Vahid daimi hesab shortcut tokeni yaradılır
+            rt1 = client.post(
+                "/accounts/shortcut-token",
+                json={},
+                headers={"Authorization": f"Bearer {acct_sess}"},
+            )
+            self.assertEqual(rt1.status_code, 200)
+            wksc_token = rt1.json()["shortcut_token"]
+            self.assertTrue(wksc_token.startswith("wksc_"))
+
+            # 2. Təkrar sorğuda mövcud token ləğv olunmur
+            rt2 = client.post(
+                "/accounts/shortcut-token",
+                json={},
+                headers={"Authorization": f"Bearer {acct_sess}"},
+            )
+            self.assertEqual(rt2.status_code, 200)
+            self.assertTrue(rt2.json()["has_token"])
+            self.assertNotIn("shortcut_token", rt2.json())
+
+            # 3. Eyni BİR wksc_ tokeni ilə Office-PC (case-insensitive) və Home-PC idarə olunur
+            r_pc1 = client.post(
+                "/shortcut/trigger",
+                json={"target": "office-pc", "action": "toggle"},
+                headers={"Authorization": f"Bearer {wksc_token}"},
+            )
+            self.assertEqual(r_pc1.status_code, 200)
+            j_pc1 = r_pc1.json()
+            self.assertEqual(j_pc1["device_id"], "dev_locked_01")
+            self.assertEqual(j_pc1["resolved_action"], "unlock")
+
+            r_pc2 = client.post(
+                "/shortcut/trigger",
+                json={"target": "Home-PC", "action": "toggle"},
+                headers={"Authorization": f"Bearer {wksc_token}"},
+            )
+            self.assertEqual(r_pc2.status_code, 200)
+            j_pc2 = r_pc2.json()
+            self.assertEqual(j_pc2["device_id"], "dev_unlocked_02")
+            self.assertEqual(j_pc2["resolved_action"], "lock")
+
+            # 4. Başqa hesabın PC adına icazə verilmir (404 / izolyasiya)
+            r_other = client.post(
+                "/shortcut/trigger",
+                json={"target": "Secret-PC", "action": "toggle"},
+                headers={"Authorization": f"Bearer {wksc_token}"},
+            )
+            self.assertEqual(r_other.status_code, 404)
+            self.assertEqual(r_other.json()["error"], "E_DEVICE_NOT_FOUND")
+
+            # 5. Token yeniləndikdə (rotate) köhnəsi rədd edilir, yenisi işləyir
+            rt_rot = client.post(
+                "/accounts/shortcut-token",
+                json={"rotate": True},
+                headers={"Authorization": f"Bearer {acct_sess}"},
+            )
+            self.assertEqual(rt_rot.status_code, 200)
+            new_wksc = rt_rot.json()["shortcut_token"]
+            self.assertNotEqual(new_wksc, wksc_token)
+
+            r_old = client.post(
+                "/shortcut/trigger",
+                json={"target": "Office-PC", "action": "toggle"},
+                headers={"Authorization": f"Bearer {wksc_token}"},
+            )
+            self.assertEqual(r_old.status_code, 403)
+
+            r_new = client.post(
+                "/shortcut/trigger",
+                json={"target": "Office-PC", "action": "toggle"},
+                headers={"Authorization": f"Bearer {new_wksc}"},
+            )
+            self.assertEqual(r_new.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

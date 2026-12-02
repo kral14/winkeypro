@@ -458,7 +458,8 @@ def build_asgi_app(service: GatewayService, dashboard_html_path: Optional[str] =
         t_enqueue_commit = time.time()
         if status == 200:
             resolved = data.get("resolved_action", "")
-            await _dispatch_if_queued(device_id, resolved, data, t_http_recv, t_enqueue_commit, client_timings)
+            resolved_device_id = data.get("device_id") or device_id
+            await _dispatch_if_queued(resolved_device_id, resolved, data, t_http_recv, t_enqueue_commit, client_timings)
 
         return _json_resp(status, data, start)
 

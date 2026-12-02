@@ -1092,21 +1092,32 @@ def get_mobile_html() -> str:
             </div>
 
             <div id="shortcutReadySection">
-                <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
-                    Seçilmiş kompüter: <strong id="shortcutDeviceLabel" style="color:#fff;">—</strong>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                    <div style="font-size:0.78rem; color:var(--text-muted);">
+                        Rejim: <strong id="shortcutDeviceLabel" style="color:#fff;">—</strong>
+                    </div>
+                    <span id="shortcutModeBadge" style="font-size:0.7rem; padding:2px 8px; border-radius:99px; background:#1e2b22; color:var(--accent-green); border:1px solid rgba(200,242,121,0.3);">—</span>
                 </div>
 
                 <!-- Rejim seçici -->
-                <div style="display:flex; gap:6px; margin-bottom:14px; background:#121814; padding:4px; border-radius:10px;">
+                <div style="display:flex; gap:6px; margin-bottom:12px; background:#121814; padding:4px; border-radius:10px;">
                     <button type="button" id="scModeToggle" class="action-pill-btn" style="background:#223026; color:var(--accent-green); font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('toggle')">Ağıllı (Toggle)</button>
                     <button type="button" id="scModeUnlock" class="action-pill-btn" style="font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('unlock')">Kilidi Aç</button>
                     <button type="button" id="scModeLock" class="action-pill-btn" style="font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('lock')">Kilidlə</button>
                 </div>
 
+                <!-- Hesabdakı PC Adları (Liste 1, 2, 3 üçün) -->
+                <div id="shortcutPcListBox" style="display:none; margin-bottom:12px; background:#121814; border:1px solid #232d26; border-radius:10px; padding:10px;">
+                    <div style="font-size:0.74rem; color:var(--text-muted); font-weight:600; margin-bottom:6px;">
+                        PC Adları (iPhone <b>Liste</b> 1, 2, 3 üçün kopyalayın):
+                    </div>
+                    <div id="shortcutPcNamesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                </div>
+
                 <!-- 1. URL -->
                 <div style="margin-bottom:10px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">1. URL (Method: POST)</span>
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">1. URL (Yöntem / Method: POST)</span>
                         <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('url', this)">Kopyala</button>
                     </div>
                     <div id="shortcutUrlVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">—</div>
@@ -1115,8 +1126,9 @@ def get_mobile_html() -> str:
                 <!-- 2. Header -->
                 <div style="margin-bottom:10px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">2. Header: Authorization</span>
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">2. Başlık (Authorization)</span>
                         <div style="display:flex; gap:6px;">
+                            <button type="button" id="shortcutRotateTokenBtn" class="action-pill-btn" style="display:none; flex:none; padding:3px 8px; font-size:0.72rem;" onclick="rotateAccountShortcutToken(this)">Yenilə</button>
                             <button type="button" id="shortcutToggleVisBtn" class="action-pill-btn" style="flex:none; padding:3px 8px; font-size:0.72rem;" onclick="toggleShortcutTokenVisibility()">Göstər</button>
                             <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('auth', this)">Kopyala</button>
                         </div>
@@ -1127,10 +1139,10 @@ def get_mobile_html() -> str:
                 <!-- 3. JSON Body -->
                 <div style="margin-bottom:12px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">3. Request Body (JSON)</span>
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">3. İstek Gövdesi (JSON Anahtar ➔ Metin)</span>
                         <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('body', this)">Kopyala</button>
                     </div>
-                    <div id="shortcutBodyVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">{"action":"toggle"}</div>
+                    <div id="shortcutBodyVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">action: toggle</div>
                 </div>
 
                 <!-- Canlı sınaq -->
@@ -1139,15 +1151,8 @@ def get_mobile_html() -> str:
                 </button>
                 <div id="shortcutTestResult" style="display:none; font-size:0.78rem; padding:8px 10px; border-radius:8px; margin-bottom:12px; background:#121814; border:1px solid #2e3e32;"></div>
 
-                <!-- 4 Addımlı Təlimat -->
-                <div style="background:#121814; border:1px solid #232d26; border-radius:10px; padding:10px 12px; font-size:0.77rem; color:var(--text-muted); line-height:1.5;">
-                    <div style="font-weight:700; color:#fff; margin-bottom:6px;">iPhone Shortcuts Quraşdırma Addımları:</div>
-                    <ol style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:4px;">
-                        <li>iPhone-da <b>Shortcuts</b> tətbiqini açın ➔ yuxarıdan <b>+</b> basın.</li>
-                        <li><b>Get Contents of URL</b> əməliyyatını əlavə edib yuxarıdakı <b>URL</b>-i yapışdırın.</li>
-                        <li>Aşağı oxa toxunun: <b>Method ➔ POST</b>, <b>Headers</b> açarı: <code>Authorization</code> (yuxarıdan kopyalayın), <b>Request Body ➔ JSON</b> (açar: <code>action</code>, dəyər: <code>toggle</code> / <code>unlock</code> / <code>lock</code>).</li>
-                        <li><i>(İstəyə görə)</i> <b>Get Dictionary Value</b> (<code>message</code>) ➔ <b>Show Notification</b> əlavə edin. Adını məs. <i>"PC Kilid"</i> qoyub <b>Siri</b>, <b>Action Button</b>, <b>Back Tap</b> və ya <b>Widget</b>-ə bağlayın.</li>
-                    </ol>
+                <!-- Addımlar -->
+                <div id="shortcutStepsBox" style="background:#121814; border:1px solid #232d26; border-radius:10px; padding:10px 12px; font-size:0.77rem; color:var(--text-muted); line-height:1.5;">
                 </div>
             </div>
         </div>
@@ -2219,34 +2224,194 @@ ${n.fullText}
         // --- iOS Shortcut / Siri Setup Modal Logic ---
         let shortcutMode = 'toggle';
         let shortcutTokenVisible = false;
+        let shortcutAccountDevices = [];
+
+        async function copyPlainText(text, btnEl) {
+            let copied = false;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (_) {}
+            }
+            if (!copied) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { copied = document.execCommand('copy'); } catch (_) {}
+                document.body.removeChild(ta);
+            }
+            if (btnEl) {
+                const prev = btnEl.textContent;
+                btnEl.textContent = copied ? 'Kopyalandı ✓' : 'Xəta';
+                setTimeout(() => { btnEl.textContent = prev; }, 1600);
+            }
+        }
 
         function getActiveShortcutContext() {
+            const acctToken = localStorage.getItem('winkey_account_token') || '';
+            const scToken = localStorage.getItem('winkey_shortcut_token') || '';
             const devId = targetDevice || localStorage.getItem('winkey_dev_id') || '';
-            const token = authToken || localStorage.getItem('winkey_token') || localStorage.getItem('winkey_account_token') || '';
+            const qrToken = authToken || localStorage.getItem('winkey_token') || '';
             const devEl = document.getElementById('dev-name');
             const selectEl = document.getElementById('deviceSelect');
             let devName = devId;
             if (selectEl && selectEl.selectedIndex >= 0 && selectEl.options[selectEl.selectedIndex]) {
-                devName = selectEl.options[selectEl.selectedIndex].textContent || devId;
+                const rawLabel = selectEl.options[selectEl.selectedIndex].textContent || devId;
+                devName = rawLabel.split(' · ')[0].trim() || devId;
             } else if (devEl && devEl.textContent && devEl.textContent !== 'PC Qoşulur...') {
-                devName = devEl.textContent;
+                devName = devEl.textContent.trim();
             }
-            return { devId, token, devName };
+            const isAccountMode = Boolean(acctToken);
+            const effectiveToken = isAccountMode ? (scToken || acctToken) : qrToken;
+            return { isAccountMode, acctToken, scToken, devId, token: effectiveToken, devName };
+        }
+
+        async function syncAccountShortcutData() {
+            const acctToken = localStorage.getItem('winkey_account_token') || '';
+            if (!acctToken) {
+                shortcutAccountDevices = [];
+                return;
+            }
+            try {
+                const sessResp = await fetch('/accounts/session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + acctToken },
+                    body: '{}'
+                });
+                if (sessResp.ok) {
+                    const sessData = await sessResp.json();
+                    if (Array.isArray(sessData.devices)) {
+                        shortcutAccountDevices = sessData.devices.map(d => ({
+                            id: d.device_id,
+                            name: (d.computer_name || d.device_id || 'Kompüter').trim()
+                        }));
+                    }
+                }
+            } catch (_) {}
+
+            if (!localStorage.getItem('winkey_shortcut_token')) {
+                try {
+                    const tokResp = await fetch('/accounts/shortcut-token', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + acctToken },
+                        body: '{}'
+                    });
+                    if (tokResp.ok) {
+                        const tokData = await tokResp.json();
+                        if (tokData.shortcut_token) {
+                            localStorage.setItem('winkey_shortcut_token', tokData.shortcut_token);
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
+
+        async function rotateAccountShortcutToken(btnEl) {
+            const acctToken = localStorage.getItem('winkey_account_token') || '';
+            if (!acctToken) return;
+            if (btnEl) btnEl.disabled = true;
+            try {
+                const r = await fetch('/accounts/shortcut-token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + acctToken },
+                    body: JSON.stringify({ rotate: true })
+                });
+                const d = await r.json();
+                if (r.ok && d.shortcut_token) {
+                    localStorage.setItem('winkey_shortcut_token', d.shortcut_token);
+                    shortcutTokenVisible = true;
+                    const visBtn = document.getElementById('shortcutToggleVisBtn');
+                    if (visBtn) visBtn.textContent = 'Gizlət';
+                    renderShortcutModal();
+                }
+            } catch (_) {}
+            finally { if (btnEl) btnEl.disabled = false; }
         }
 
         function renderShortcutModal() {
             const ctx = getActiveShortcutContext();
             const noDev = document.getElementById('shortcutNoDeviceNotice');
             const ready = document.getElementById('shortcutReadySection');
-            if (!ctx.devId || !ctx.token) {
+            if (!ctx.token || (!ctx.isAccountMode && !ctx.devId)) {
                 noDev.style.display = 'block';
                 ready.style.display = 'none';
                 return;
             }
             noDev.style.display = 'none';
             ready.style.display = 'block';
-            document.getElementById('shortcutDeviceLabel').textContent = ctx.devName;
-            document.getElementById('shortcutUrlVal').textContent = location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut';
+
+            const badge = document.getElementById('shortcutModeBadge');
+            const rotateBtn = document.getElementById('shortcutRotateTokenBtn');
+            const pcBox = document.getElementById('shortcutPcListBox');
+            const pcListEl = document.getElementById('shortcutPcNamesList');
+            const stepsBox = document.getElementById('shortcutStepsBox');
+
+            if (ctx.isAccountMode) {
+                document.getElementById('shortcutDeviceLabel').textContent = 'Hesabdakı bütün PC-lər (1 token)';
+                if (badge) badge.textContent = ctx.scToken ? 'Daimi Hesab Tokeni' : 'Hesab Tokeni';
+                if (rotateBtn) rotateBtn.style.display = 'inline-block';
+                document.getElementById('shortcutUrlVal').textContent = location.origin + '/shortcut/trigger';
+                document.getElementById('shortcutBodyVal').textContent =
+                    '1) Anahtar: target  |  Metin: [Listedeki Öğe]\n2) Anahtar: action  |  Metin: ' + shortcutMode;
+
+                const listToRender = shortcutAccountDevices.length
+                    ? shortcutAccountDevices
+                    : (ctx.devId ? [{ id: ctx.devId, name: ctx.devName }] : []);
+                if (pcBox && pcListEl) {
+                    pcBox.style.display = listToRender.length ? 'block' : 'none';
+                    pcListEl.replaceChildren();
+                    listToRender.forEach((dev, idx) => {
+                        const row = document.createElement('div');
+                        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; background:#19231d; border:1px solid #2e3e32; border-radius:8px; padding:6px 10px;';
+                        const lbl = document.createElement('span');
+                        lbl.style.cssText = 'font-size:0.8rem; color:#fff; font-weight:600; word-break:break-all;';
+                        lbl.textContent = (idx + 1) + '. ' + dev.name;
+                        const cpBtn = document.createElement('button');
+                        cpBtn.type = 'button';
+                        cpBtn.className = 'action-pill-btn';
+                        cpBtn.style.cssText = 'flex:none; padding:3px 10px; font-size:0.72rem;';
+                        cpBtn.textContent = 'Adı Kopyala';
+                        cpBtn.onclick = () => copyPlainText(dev.name, cpBtn);
+                        row.appendChild(lbl);
+                        row.appendChild(cpBtn);
+                        pcListEl.appendChild(row);
+                    });
+                }
+
+                if (stepsBox) {
+                    stepsBox.innerHTML =
+                        '<div style="font-weight:700; color:#fff; margin-bottom:6px;">iPhone Kestirmeler (Liste ilə Tək Kestirmə):</div>' +
+                        '<ol style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:4px;">' +
+                        '<li><b>Liste</b> əlavə edib yuxarıdan kopyaladığınız PC adlarını sırayla yazın (<b>1-ci sıra = Default</b>).</li>' +
+                        '<li>Altına <b>Listeden Öğeyi Al</b> ➔ <b>İlk Öğe</b> qoyun.</li>' +
+                        '<li><b>URL İçeriğini Al</b>: URL = yuxarıdakı sabit link, <b>Yöntem ➔ POST</b>, <b>Başlıklar</b>: <code>Authorization</code> = <code>Bearer ...</code>.</li>' +
+                        '<li><b>İstek Gövdesi ➔ JSON</b>: iki sətir əlavə edin: <code>target</code> = <i>Listedeki Öğe</i>, <code>action</code> = <code>' + shortcutMode + '</code>.</li>' +
+                        '<li>Default PC-ni dəyişmək üçün yalnız <b>Liste</b> içində istədiyiniz PC-ni barmağınızla <b>1-ci yerə</b> sürüşdürün.</li>' +
+                        '</ol>';
+                }
+            } else {
+                document.getElementById('shortcutDeviceLabel').textContent = ctx.devName;
+                if (badge) badge.textContent = 'Tək Cihaz (QR)';
+                if (rotateBtn) rotateBtn.style.display = 'none';
+                if (pcBox) pcBox.style.display = 'none';
+                document.getElementById('shortcutUrlVal').textContent = location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut';
+                document.getElementById('shortcutBodyVal').textContent = 'Anahtar: action  |  Metin: ' + shortcutMode;
+                if (stepsBox) {
+                    stepsBox.innerHTML =
+                        '<div style="font-weight:700; color:#fff; margin-bottom:6px;">iPhone Kestirmeler Quraşdırma Addımları:</div>' +
+                        '<ol style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:4px;">' +
+                        '<li><b>URL İçeriğini Al</b> əlavə edib yuxarıdakı <b>URL</b>-i yapışdırın.</li>' +
+                        '<li><b>Yöntem ➔ POST</b>, <b>Başlıklar</b>: Anahtar <code>Authorization</code>, Metin yuxarıdakı <code>Bearer ...</code>.</li>' +
+                        '<li><b>İstek Gövdesi ➔ JSON</b>: Anahtar <code>action</code>, Metin <code>' + shortcutMode + '</code>.</li>' +
+                        '<li><i>Bütün kompüterləri 1 token və PC adları ilə idarə etmək üçün Hesab bölməsindən daxil olun.</i></li>' +
+                        '</ol>';
+                }
+            }
+
             const authValEl = document.getElementById('shortcutAuthVal');
             if (shortcutTokenVisible) {
                 authValEl.textContent = 'Bearer ' + ctx.token;
@@ -2254,10 +2419,9 @@ ${n.fullText}
                 const tail = ctx.token.length > 6 ? ctx.token.slice(-6) : '••••';
                 authValEl.textContent = 'Bearer ••••••••••••' + tail;
             }
-            document.getElementById('shortcutBodyVal').textContent = JSON.stringify({ action: shortcutMode });
         }
 
-        function openShortcutModal() {
+        async function openShortcutModal() {
             shortcutTokenVisible = false;
             const visBtn = document.getElementById('shortcutToggleVisBtn');
             if (visBtn) visBtn.textContent = 'Göstər';
@@ -2265,6 +2429,8 @@ ${n.fullText}
             if (resBox) { resBox.style.display = 'none'; resBox.textContent = ''; }
             renderShortcutModal();
             document.getElementById('shortcutModalOverlay').classList.add('open');
+            await syncAccountShortcutData();
+            renderShortcutModal();
         }
 
         function closeShortcutModal() {
@@ -2297,56 +2463,47 @@ ${n.fullText}
 
         async function copyShortcutField(kind, btnEl) {
             const ctx = getActiveShortcutContext();
-            if (!ctx.devId || !ctx.token) return;
+            if (!ctx.token || (!ctx.isAccountMode && !ctx.devId)) return;
             let textToCopy = '';
             if (kind === 'url') {
-                textToCopy = location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut';
+                textToCopy = ctx.isAccountMode
+                    ? (location.origin + '/shortcut/trigger')
+                    : (location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut');
             } else if (kind === 'auth') {
                 textToCopy = 'Bearer ' + ctx.token;
             } else {
-                textToCopy = JSON.stringify({ action: shortcutMode });
+                const targetVal = ctx.devName || (shortcutAccountDevices[0]?.name || '');
+                textToCopy = ctx.isAccountMode
+                    ? JSON.stringify({ target: targetVal, action: shortcutMode })
+                    : JSON.stringify({ action: shortcutMode });
             }
-            let copied = false;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                try {
-                    await navigator.clipboard.writeText(textToCopy);
-                    copied = true;
-                } catch (_) {}
-            }
-            if (!copied) {
-                const ta = document.createElement('textarea');
-                ta.value = textToCopy;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                try { copied = document.execCommand('copy'); } catch (_) {}
-                document.body.removeChild(ta);
-            }
-            if (btnEl) {
-                const prev = btnEl.textContent;
-                btnEl.textContent = copied ? 'Kopyalandı ✓' : 'Xəta';
-                setTimeout(() => { btnEl.textContent = prev; }, 1600);
-            }
+            await copyPlainText(textToCopy, btnEl);
         }
 
         async function testShortcutNow() {
             const ctx = getActiveShortcutContext();
             const resBox = document.getElementById('shortcutTestResult');
             const btn = document.getElementById('btnTestShortcut');
-            if (!ctx.devId || !ctx.token || !resBox) return;
+            if (!ctx.token || !resBox || (!ctx.isAccountMode && !ctx.devId)) return;
             if (btn) btn.disabled = true;
             resBox.style.display = 'block';
             resBox.style.color = 'var(--text-muted)';
             resBox.textContent = 'Shortcut sorğusu göndərilir...';
             try {
-                const r = await fetch('/devices/' + encodeURIComponent(ctx.devId) + '/shortcut', {
+                const endpoint = ctx.isAccountMode
+                    ? '/shortcut/trigger'
+                    : ('/devices/' + encodeURIComponent(ctx.devId) + '/shortcut');
+                const targetName = ctx.devName || (shortcutAccountDevices[0]?.name || ctx.devId);
+                const bodyObj = ctx.isAccountMode
+                    ? { target: targetName, action: shortcutMode }
+                    : { action: shortcutMode };
+                const r = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': 'Bearer ' + ctx.token
                     },
-                    body: JSON.stringify({ action: shortcutMode })
+                    body: JSON.stringify(bodyObj)
                 });
                 const res = await r.json();
                 if (r.ok && res.success) {
@@ -3536,6 +3693,17 @@ class GatewayHandler(BaseHTTPRequestHandler):
             owner = conn.execute(
                 "SELECT 1 FROM account_devices WHERE account_id = ? AND device_id = ?",
                 (acct['account_id'], device_id)
+            ).fetchone()
+            if owner:
+                return True
+        sc_acct = conn.execute(
+            "SELECT account_id FROM account_shortcut_tokens WHERE token_hash = ?",
+            (token_hash,)
+        ).fetchone()
+        if sc_acct:
+            owner = conn.execute(
+                "SELECT 1 FROM account_devices WHERE account_id = ? AND device_id = ?",
+                (sc_acct['account_id'], device_id)
             ).fetchone()
             if owner:
                 return True
