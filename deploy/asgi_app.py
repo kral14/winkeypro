@@ -374,6 +374,45 @@ def build_asgi_app(service: GatewayService, dashboard_html_path: Optional[str] =
             await hub.disconnect_mobile_session(token)
         return _json_resp(status, data, start)
 
+    async def _dispatch_if_queued(
+        device_id: str,
+        action: str,
+        data: Dict[str, Any],
+        t_http_recv: float,
+        t_enqueue_commit: float,
+        client_timings: Dict[str, Any],
+    ) -> None:
+        if not (data.get("command_id") and data.get("is_new", False) and data.get("status") in ("queued", "pending")):
+            return
+        cmd_id = data["command_id"]
+        claim_owner = f"ws:{cmd_id}"
+
+        # Controlled dispatch gate hook for test deterministic race simulation
+        if getattr(service, "dispatch_gate_hook", None) is not None:
+            hook = service.dispatch_gate_hook
+            if asyncio.iscoroutinefunction(hook):
+                await hook(cmd_id)
+            elif callable(hook):
+                await asyncio.to_thread(hook, cmd_id)
+
+        # Atomic DB claim BEFORE pushing frame!
+        claimed = await asyncio.to_thread(service.claim_command_for_ws, device_id, cmd_id, claim_owner)
+        t_claim_commit = time.time()
+        if claimed:
+            created_at = time.time()
+            corr_timings = {
+                **client_timings,
+                "t_server_recv": t_http_recv,
+                "t_enqueue_commit": t_enqueue_commit,
+                "t_claim_commit": t_claim_commit,
+                "t_dispatch_sent": created_at
+            } if client_timings else None
+            delivered = await dispatch_claimed(device_id, cmd_id, action, created_at, timings=corr_timings)
+            if delivered:
+                await asyncio.to_thread(service.mark_command_delivered, cmd_id, claim_owner)
+            else:
+                await asyncio.to_thread(service.release_command_claim, cmd_id, claim_owner)
+
     async def handle_commands(request: Request) -> Response:
         start = time.monotonic()
         t_http_recv = time.time()
@@ -392,35 +431,34 @@ def build_asgi_app(service: GatewayService, dashboard_html_path: Optional[str] =
             service.enqueue_command, device_id, action, request_id, token, body
         )
         t_enqueue_commit = time.time()
-        if status == 200 and data.get("command_id") and data.get("is_new", False) and data.get("status") in ("queued", "pending"):
-            cmd_id = data["command_id"]
-            claim_owner = f"ws:{cmd_id}"
+        if status == 200:
+            await _dispatch_if_queued(device_id, action, data, t_http_recv, t_enqueue_commit, client_timings)
 
-            # Controlled dispatch gate hook for test deterministic race simulation
-            if getattr(service, "dispatch_gate_hook", None) is not None:
-                hook = service.dispatch_gate_hook
-                if asyncio.iscoroutinefunction(hook):
-                    await hook(cmd_id)
-                elif callable(hook):
-                    await asyncio.to_thread(hook, cmd_id)
+        return _json_resp(status, data, start)
 
-            # Atomic DB claim BEFORE pushing frame!
-            claimed = await asyncio.to_thread(service.claim_command_for_ws, device_id, cmd_id, claim_owner)
-            t_claim_commit = time.time()
-            if claimed:
-                created_at = time.time()
-                corr_timings = {
-                    **client_timings,
-                    "t_server_recv": t_http_recv,
-                    "t_enqueue_commit": t_enqueue_commit,
-                    "t_claim_commit": t_claim_commit,
-                    "t_dispatch_sent": created_at
-                } if client_timings else None
-                delivered = await dispatch_claimed(device_id, cmd_id, action, created_at, timings=corr_timings)
-                if delivered:
-                    await asyncio.to_thread(service.mark_command_delivered, cmd_id, claim_owner)
-                else:
-                    await asyncio.to_thread(service.release_command_claim, cmd_id, claim_owner)
+    async def handle_shortcut(request: Request) -> Response:
+        start = time.monotonic()
+        t_http_recv = time.time()
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                body = {}
+        except Exception:
+            body = {}
+
+        device_id = request.path_params.get("device_id") or body.get("device_id", "")
+        action = body.get("action", "toggle")
+        request_id = body.get("request_id")
+        token = _get_bearer(request)
+        client_timings = body.get("timings", {})
+
+        status, data = await asyncio.to_thread(
+            service.trigger_shortcut, device_id, action, request_id, token, body
+        )
+        t_enqueue_commit = time.time()
+        if status == 200:
+            resolved = data.get("resolved_action", "")
+            await _dispatch_if_queued(device_id, resolved, data, t_http_recv, t_enqueue_commit, client_timings)
 
         return _json_resp(status, data, start)
 
@@ -1012,9 +1050,11 @@ def build_asgi_app(service: GatewayService, dashboard_html_path: Optional[str] =
         Route("/mobile/revoke", handle_revoke, methods=["POST"]),
         Route("/devices/revoke", handle_revoke, methods=["POST"]),
 
-        # Commands (both /commands and /devices/{device_id}/command)
+        # Commands & Shortcuts (both /commands, /devices/{device_id}/command, /shortcut/trigger, /devices/{device_id}/shortcut)
         Route("/commands", handle_commands, methods=["POST"]),
         Route("/devices/{device_id}/command", handle_commands, methods=["POST"]),
+        Route("/shortcut/trigger", handle_shortcut, methods=["POST"]),
+        Route("/devices/{device_id}/shortcut", handle_shortcut, methods=["POST"]),
 
         # Agent HTTP Polling & Result (Legacy Compatibility)
         Route("/agent/poll", handle_agent_poll, methods=["POST"]),

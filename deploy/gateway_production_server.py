@@ -841,6 +841,13 @@ def get_mobile_html() -> str:
                     </svg>
                 </button>
 
+                <!-- iOS Shortcut / Siri Setup Button -->
+                <button class="icon-btn" id="shortcutBtn" title="iOS Shortcut / Siri" onclick="openShortcutModal()">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                </button>
+
                 <!-- Account / User Icon -->
                 <button class="icon-btn" id="accountBtn" title="Hesab / Giriş" onclick="openAccountModal()">
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1057,6 +1064,90 @@ def get_mobile_html() -> str:
                 </div>
                 <div id="accountDevicesList" style="display:flex; flex-direction:column; gap:8px; max-height:240px; overflow-y:auto;">
                     <!-- JS ilə dinamik doldurulur -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- iOS Shortcut / Siri Modal -->
+    <div class="modal-overlay" id="shortcutModalOverlay" style="align-items: center;">
+        <div class="detail-modal-box" style="max-height: 88vh; overflow-y: auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 style="font-size:1.05rem; font-weight:700; display:flex; align-items:center; gap:8px;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-green)" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span>iOS Shortcut &amp; Siri</span>
+                </h3>
+                <button class="drawer-close" onclick="closeShortcutModal()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="shortcutNoDeviceNotice" style="display:none; background:#261818; border:1px solid var(--danger); border-radius:10px; padding:12px; font-size:0.84rem; color:#fca5a5; line-height:1.45;">
+                Əvvəlcə kompüterinizi QR kod və ya Hesab ilə qoşun.
+            </div>
+
+            <div id="shortcutReadySection">
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
+                    Seçilmiş kompüter: <strong id="shortcutDeviceLabel" style="color:#fff;">—</strong>
+                </div>
+
+                <!-- Rejim seçici -->
+                <div style="display:flex; gap:6px; margin-bottom:14px; background:#121814; padding:4px; border-radius:10px;">
+                    <button type="button" id="scModeToggle" class="action-pill-btn" style="background:#223026; color:var(--accent-green); font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('toggle')">Ağıllı (Toggle)</button>
+                    <button type="button" id="scModeUnlock" class="action-pill-btn" style="font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('unlock')">Kilidi Aç</button>
+                    <button type="button" id="scModeLock" class="action-pill-btn" style="font-size:0.76rem; padding:7px 8px;" onclick="selectShortcutMode('lock')">Kilidlə</button>
+                </div>
+
+                <!-- 1. URL -->
+                <div style="margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">1. URL (Method: POST)</span>
+                        <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('url', this)">Kopyala</button>
+                    </div>
+                    <div id="shortcutUrlVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">—</div>
+                </div>
+
+                <!-- 2. Header -->
+                <div style="margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">2. Header: Authorization</span>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" id="shortcutToggleVisBtn" class="action-pill-btn" style="flex:none; padding:3px 8px; font-size:0.72rem;" onclick="toggleShortcutTokenVisibility()">Göstər</button>
+                            <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('auth', this)">Kopyala</button>
+                        </div>
+                    </div>
+                    <div id="shortcutAuthVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">Bearer ••••••••••••</div>
+                </div>
+
+                <!-- 3. JSON Body -->
+                <div style="margin-bottom:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">3. Request Body (JSON)</span>
+                        <button type="button" class="action-pill-btn" style="flex:none; padding:3px 10px; font-size:0.72rem;" onclick="copyShortcutField('body', this)">Kopyala</button>
+                    </div>
+                    <div id="shortcutBodyVal" class="detail-text-area" style="max-height:none; padding:8px 10px; font-size:0.74rem;">{"action":"toggle"}</div>
+                </div>
+
+                <!-- Canlı sınaq -->
+                <button type="button" id="btnTestShortcut" class="action-pill-btn" style="width:100%; background:#1f2e24; border-color:rgba(200,242,121,0.45); color:var(--accent-green); font-weight:700; padding:10px; margin-bottom:8px;" onclick="testShortcutNow()">
+                    İndi Sına (Test Sorğusu Göndər)
+                </button>
+                <div id="shortcutTestResult" style="display:none; font-size:0.78rem; padding:8px 10px; border-radius:8px; margin-bottom:12px; background:#121814; border:1px solid #2e3e32;"></div>
+
+                <!-- 4 Addımlı Təlimat -->
+                <div style="background:#121814; border:1px solid #232d26; border-radius:10px; padding:10px 12px; font-size:0.77rem; color:var(--text-muted); line-height:1.5;">
+                    <div style="font-weight:700; color:#fff; margin-bottom:6px;">iPhone Shortcuts Quraşdırma Addımları:</div>
+                    <ol style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:4px;">
+                        <li>iPhone-da <b>Shortcuts</b> tətbiqini açın ➔ yuxarıdan <b>+</b> basın.</li>
+                        <li><b>Get Contents of URL</b> əməliyyatını əlavə edib yuxarıdakı <b>URL</b>-i yapışdırın.</li>
+                        <li>Aşağı oxa toxunun: <b>Method ➔ POST</b>, <b>Headers</b> açarı: <code>Authorization</code> (yuxarıdan kopyalayın), <b>Request Body ➔ JSON</b> (açar: <code>action</code>, dəyər: <code>toggle</code> / <code>unlock</code> / <code>lock</code>).</li>
+                        <li><i>(İstəyə görə)</i> <b>Get Dictionary Value</b> (<code>message</code>) ➔ <b>Show Notification</b> əlavə edin. Adını məs. <i>"PC Kilid"</i> qoyub <b>Siri</b>, <b>Action Button</b>, <b>Back Tap</b> və ya <b>Widget</b>-ə bağlayın.</li>
+                    </ol>
                 </div>
             </div>
         </div>
@@ -2123,6 +2214,161 @@ ${n.fullText}
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener('online', resumeMobileConnection);
             window.addEventListener('pageshow', resumeMobileConnection);
+        }
+
+        // --- iOS Shortcut / Siri Setup Modal Logic ---
+        let shortcutMode = 'toggle';
+        let shortcutTokenVisible = false;
+
+        function getActiveShortcutContext() {
+            const devId = targetDevice || localStorage.getItem('winkey_dev_id') || '';
+            const token = authToken || localStorage.getItem('winkey_token') || localStorage.getItem('winkey_account_token') || '';
+            const devEl = document.getElementById('dev-name');
+            const selectEl = document.getElementById('deviceSelect');
+            let devName = devId;
+            if (selectEl && selectEl.selectedIndex >= 0 && selectEl.options[selectEl.selectedIndex]) {
+                devName = selectEl.options[selectEl.selectedIndex].textContent || devId;
+            } else if (devEl && devEl.textContent && devEl.textContent !== 'PC Qoşulur...') {
+                devName = devEl.textContent;
+            }
+            return { devId, token, devName };
+        }
+
+        function renderShortcutModal() {
+            const ctx = getActiveShortcutContext();
+            const noDev = document.getElementById('shortcutNoDeviceNotice');
+            const ready = document.getElementById('shortcutReadySection');
+            if (!ctx.devId || !ctx.token) {
+                noDev.style.display = 'block';
+                ready.style.display = 'none';
+                return;
+            }
+            noDev.style.display = 'none';
+            ready.style.display = 'block';
+            document.getElementById('shortcutDeviceLabel').textContent = ctx.devName;
+            document.getElementById('shortcutUrlVal').textContent = location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut';
+            const authValEl = document.getElementById('shortcutAuthVal');
+            if (shortcutTokenVisible) {
+                authValEl.textContent = 'Bearer ' + ctx.token;
+            } else {
+                const tail = ctx.token.length > 6 ? ctx.token.slice(-6) : '••••';
+                authValEl.textContent = 'Bearer ••••••••••••' + tail;
+            }
+            document.getElementById('shortcutBodyVal').textContent = JSON.stringify({ action: shortcutMode });
+        }
+
+        function openShortcutModal() {
+            shortcutTokenVisible = false;
+            const visBtn = document.getElementById('shortcutToggleVisBtn');
+            if (visBtn) visBtn.textContent = 'Göstər';
+            const resBox = document.getElementById('shortcutTestResult');
+            if (resBox) { resBox.style.display = 'none'; resBox.textContent = ''; }
+            renderShortcutModal();
+            document.getElementById('shortcutModalOverlay').classList.add('open');
+        }
+
+        function closeShortcutModal() {
+            document.getElementById('shortcutModalOverlay').classList.remove('open');
+        }
+
+        function selectShortcutMode(mode) {
+            shortcutMode = (mode === 'lock' || mode === 'unlock') ? mode : 'toggle';
+            const tabs = { toggle: 'scModeToggle', unlock: 'scModeUnlock', lock: 'scModeLock' };
+            Object.keys(tabs).forEach(k => {
+                const el = document.getElementById(tabs[k]);
+                if (!el) return;
+                if (k === shortcutMode) {
+                    el.style.background = '#223026';
+                    el.style.color = 'var(--accent-green)';
+                } else {
+                    el.style.background = 'transparent';
+                    el.style.color = 'var(--text-main)';
+                }
+            });
+            renderShortcutModal();
+        }
+
+        function toggleShortcutTokenVisibility() {
+            shortcutTokenVisible = !shortcutTokenVisible;
+            const visBtn = document.getElementById('shortcutToggleVisBtn');
+            if (visBtn) visBtn.textContent = shortcutTokenVisible ? 'Gizlət' : 'Göstər';
+            renderShortcutModal();
+        }
+
+        async function copyShortcutField(kind, btnEl) {
+            const ctx = getActiveShortcutContext();
+            if (!ctx.devId || !ctx.token) return;
+            let textToCopy = '';
+            if (kind === 'url') {
+                textToCopy = location.origin + '/devices/' + encodeURIComponent(ctx.devId) + '/shortcut';
+            } else if (kind === 'auth') {
+                textToCopy = 'Bearer ' + ctx.token;
+            } else {
+                textToCopy = JSON.stringify({ action: shortcutMode });
+            }
+            let copied = false;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(textToCopy);
+                    copied = true;
+                } catch (_) {}
+            }
+            if (!copied) {
+                const ta = document.createElement('textarea');
+                ta.value = textToCopy;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { copied = document.execCommand('copy'); } catch (_) {}
+                document.body.removeChild(ta);
+            }
+            if (btnEl) {
+                const prev = btnEl.textContent;
+                btnEl.textContent = copied ? 'Kopyalandı ✓' : 'Xəta';
+                setTimeout(() => { btnEl.textContent = prev; }, 1600);
+            }
+        }
+
+        async function testShortcutNow() {
+            const ctx = getActiveShortcutContext();
+            const resBox = document.getElementById('shortcutTestResult');
+            const btn = document.getElementById('btnTestShortcut');
+            if (!ctx.devId || !ctx.token || !resBox) return;
+            if (btn) btn.disabled = true;
+            resBox.style.display = 'block';
+            resBox.style.color = 'var(--text-muted)';
+            resBox.textContent = 'Shortcut sorğusu göndərilir...';
+            try {
+                const r = await fetch('/devices/' + encodeURIComponent(ctx.devId) + '/shortcut', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + ctx.token
+                    },
+                    body: JSON.stringify({ action: shortcutMode })
+                });
+                const res = await r.json();
+                if (r.ok && res.success) {
+                    resBox.style.color = 'var(--accent-green)';
+                    resBox.textContent = '✓ ' + (res.message || ('Əmr növbəyə qoyuldu: ' + res.resolved_action));
+                } else {
+                    resBox.style.color = '#fca5a5';
+                    resBox.textContent = '✕ ' + (res.message || res.error || 'Sorğu rədd edildi');
+                }
+            } catch (e) {
+                resBox.style.color = '#fca5a5';
+                resBox.textContent = '✕ Şəbəkə xətası: serverə çatmaq olmadı.';
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        const scOverlay = document.getElementById('shortcutModalOverlay');
+        if (scOverlay) {
+            scOverlay.addEventListener('click', (ev) => {
+                if (ev.target === scOverlay) closeShortcutModal();
+            });
         }
 
         checkInstallButtonVisibility();
@@ -3878,6 +4124,26 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 conn.commit()
 
             self._send_json(200, {"success": True, "message": "Mobil sessiya serverdə uğurla ləğv edildi"})
+            return
+
+        # 5b. iOS Shortcut / Siri Tək-Sorğulu Komanda (/devices/{id}/shortcut və /shortcut/trigger)
+        if (path.startswith("/devices/") and path.endswith("/shortcut")) or path == "/shortcut/trigger":
+            from deploy.gateway_service import GatewayService
+            parts = path.split("/")
+            payload_data = data if isinstance(data, dict) else {}
+            req_device_id = payload_data.get("device_id", "") if path == "/shortcut/trigger" else parts[2]
+            token = self._get_bearer_token()
+            service = GatewayService(self.db, get_admin_secret)
+            status, resp = service.trigger_shortcut(
+                req_device_id,
+                payload_data.get("action", "toggle"),
+                payload_data.get("request_id"),
+                token,
+                payload_data,
+            )
+            self._send_json(status, resp)
+            if status == 200:
+                print(f"[SHORTCUT_QUEUED] device={req_device_id} action={resp.get('resolved_action')} id={resp.get('command_id')}", flush=True)
             return
 
         # 6. Mobil Komanda Göndərişi (Multi-Tenant IDOR + Zero-PIN Guard)

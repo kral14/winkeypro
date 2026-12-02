@@ -330,6 +330,76 @@ class GatewayService:
                 "result": existing['result_status']
             }
 
+    def trigger_shortcut(
+        self,
+        req_device_id: str,
+        action: Optional[str],
+        request_id: Optional[str],
+        token: Optional[str],
+        raw_data: Dict[str, Any],
+    ) -> Tuple[int, Dict[str, Any]]:
+        """iOS Shortcuts / Siri üçün tək-sorğulu ağıllı toggle və birbaşa lock/unlock idarəsi."""
+        for forbidden in ["pin", "credential", "password", "secret"]:
+            if forbidden in raw_data:
+                return 400, {
+                    "error": "E_CREDENTIAL_NOT_PERMITTED",
+                    "message": "Mobil şəbəkə üzərindən PIN göndərilməsi qəti qadağandır! PIN yalnız PC daxilində DPAPI anbarında saxlanır."
+                }
+
+        requested_action = (action or "toggle").strip().lower()
+        if requested_action not in ("toggle", "lock", "unlock"):
+            return 400, {
+                "error": "E_INVALID_ACTION",
+                "message": "Yalnız toggle, lock və ya unlock dəstəklənir."
+            }
+
+        with self.db.get_conn() as conn:
+            if not req_device_id or not token or not self.verify_device_access(conn, req_device_id, token):
+                return 403, {
+                    "error": "E_TENANT_IDOR_FORBIDDEN",
+                    "message": "Bu cihaza Shortcut göndərmək icazəniz yoxdur və ya sessiya bitib."
+                }
+
+            from deploy.account_service import remote_enabled
+            if not remote_enabled(conn, req_device_id):
+                return 409, {
+                    "error": "E_REMOTE_OFFLINE",
+                    "message": "Kompüterdə hesabdan çıxılıb və ya mobil idarəetmə dayandırılıb."
+                }
+
+            dev = conn.execute(
+                "SELECT status, locked, computer_name FROM devices WHERE device_id = ?",
+                (req_device_id,)
+            ).fetchone()
+            if not dev or dev["status"] != "ACTIVE":
+                return 403, {
+                    "error": "E_DEVICE_NOT_ACTIVE",
+                    "message": "Cihaz deaktiv edilib və ya aktiv deyil"
+                }
+
+            previous_locked = bool(dev["locked"])
+            computer_name = dev["computer_name"] or req_device_id
+
+        resolved_action = ("unlock" if previous_locked else "lock") if requested_action == "toggle" else requested_action
+
+        status, data = self.enqueue_command(req_device_id, resolved_action, request_id, token, raw_data)
+        if status != 200:
+            return status, data
+
+        msg = (
+            f"{computer_name}: Kilid açılır..."
+            if resolved_action == "unlock"
+            else f"{computer_name}: Kompüter kilidlənir..."
+        )
+        data.update({
+            "requested_action": requested_action,
+            "resolved_action": resolved_action,
+            "previous_locked": previous_locked,
+            "computer_name": computer_name,
+            "message": msg,
+        })
+        return 200, data
+
     def claim_command_for_ws(self, device_id: str, command_id: str, claim_owner: str, lease_sec: float = 15.0) -> bool:
         now = time.time()
         expires_at = now + 60.0
